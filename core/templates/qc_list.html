@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+{% extends "base.html" %}
+{% block title %}Record{% endblock %}
+{% block content %}
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>QC Review</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 24px; }
+    .nav a { margin-right: 12px; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
+    th { background: #f5f5f5; }
+    .qc-pass { font-weight: bold; color: green; }
+    .qc-fail { font-weight: bold; color: red; }
+    .qc-pending { font-weight: bold; color: #b58900; }
+    input { width: 220px; }
+  </style>
+</head>
+<body>
+
+  <div class="nav">
+    <a href="/dashboard/">Dashboard</a>
+    <a href="/record/">Record</a>
+    <a href="/upload/">Upload</a>
+    <a href="/recordings/">Recordings</a>
+    <a href="/qc/">QC</a>
+    <form method="post" action="{% url 'logout' %}" style="display:inline;">
+  {% csrf_token %}
+  <button type="submit" style="background:none;border:none;padding:0;color:blue;cursor:pointer;text-decoration:underline;">
+    Logout
+  </button>
+</form>
+
+  </div>
+
+  <h1>QC Review</h1>
+
+  <table>
+    <tr>
+      <th>Created</th>
+      <th>Audio ID</th>
+      <th>Site</th>
+      <th>Participant</th>
+      <th>Visit</th>
+      <th>File</th>
+      <th>Current QC</th>
+      <th>QC Reason</th>
+      <th>Update</th>
+    </tr>
+
+    {% for r in recordings %}
+    <tr>
+      <td>{{ r.created_at|date:"Y-m-d H:i" }}</td>
+      <td>{{ r.audio_id }}</td>
+      <td>{{ r.site.site_name }}</td>
+      <td>{{ r.participant.participant_id }}</td>
+      <td>{{ r.visit.visit_id }}</td>
+      <td>
+        {% if r.file %}
+          <a href="{{ r.file.url }}" target="_blank">open</a>
+        {% else %}
+          -
+        {% endif %}
+      </td>
+      <td>
+        {% if r.qc_status == "PASS" %}
+          <span class="qc-pass">{{ r.qc_status }}</span>
+        {% elif r.qc_status == "FAIL" %}
+          <span class="qc-fail">{{ r.qc_status }}</span>
+        {% else %}
+          <span class="qc-pending">{{ r.qc_status }}</span>
+        {% endif %}
+      </td>
+      <td>{{ r.qc_reason }}</td>
+      <td>
+        <form method="post" action="{% url 'qc_update' r.id %}">
+          {% csrf_token %}
+          <select name="qc_status">
+            <option value="PENDING" {% if r.qc_status == "PENDING" %}selected{% endif %}>PENDING</option>
+            <option value="PASS" {% if r.qc_status == "PASS" %}selected{% endif %}>PASS</option>
+            <option value="FAIL" {% if r.qc_status == "FAIL" %}selected{% endif %}>FAIL</option>
+          </select>
+          <input name="qc_reason" placeholder="reason" value="{{ r.qc_reason }}" />
+          <button type="submit">Save</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+
+</body>
+</html>
+{% endblock %}

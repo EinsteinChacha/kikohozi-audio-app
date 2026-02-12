@@ -1,0 +1,285 @@
+
+<!DOCTYPE html>
+{% extends "base.html" %}
+{% block title %}Record{% endblock %}
+{% block content %}
+<html>
+<head>
+    {% load static %}
+<link rel="stylesheet" href="{% static 'app.css' %}">
+
+  <meta charset="utf-8" />
+  <title>Record Audio</title>
+</head>
+<body>
+  <h1>Record Audio</h1>
+
+  <p>
+    Site ID<br>
+    <input id="site_id" />
+  </p>
+
+  <p>
+    Participant ID<br>
+    <input id="participant_id" />
+  </p>
+
+  <p>
+    Visit ID<br>
+    <input id="visit_id" />
+  </p>
+
+  <p>
+    Device ID<br>
+    <input id="device_id" />
+  </p>
+
+  <p>
+    Environment<br>
+    <input id="environment" />
+  </p>
+
+  <button id="startBtn">Start recording</button>
+  <button id="stopBtn" disabled>Stop</button>
+  <button id="uploadBtn" disabled>Upload</button>
+
+  <p id="status"></p>
+  <p>Queued recordings: <span id="queueCount">0</span></p>
+
+
+  <audio id="player" controls style="width: 600px;"></audio>
+
+  <script>
+    let mediaRecorder = null;
+    let chunks = [];
+    let blob = null;
+
+    const statusEl = document.getElementById("status");
+    const player = document.getElementById("player");
+
+    function setStatus(msg) {
+      statusEl.textContent = msg;
+    }
+
+    function getCookie(name) {
+      const value = `; ${document.cookie}`;
+      const parts = value.split(`; ${name}=`);
+      if (parts.length === 2) return parts.pop().split(";").shift();
+      return "";
+    }
+
+    document.getElementById("startBtn").addEventListener("click", async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        chunks = [];
+        blob = null;
+
+        mediaRecorder = new MediaRecorder(stream);
+        mediaRecorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) chunks.push(e.data);
+        };
+
+        mediaRecorder.onstop = () => {
+          blob = new Blob(chunks, { type: "audio/webm" });
+          player.src = URL.createObjectURL(blob);
+          document.getElementById("uploadBtn").disabled = false;
+          setStatus("Recording stopped. Ready to upload.");
+          queueRecordingForLater(blob);
+        };
+
+        mediaRecorder.start();
+        document.getElementById("startBtn").disabled = true;
+        document.getElementById("stopBtn").disabled = false;
+        setStatus("Recording...");
+      } catch (err) {
+        setStatus("Mic permission failed.");
+        console.error(err);
+      }
+    });
+
+    document.getElementById("stopBtn").addEventListener("click", () => {
+      if (!mediaRecorder) return;
+      mediaRecorder.stop();
+      document.getElementById("startBtn").disabled = false;
+      document.getElementById("stopBtn").disabled = true;
+    });
+
+    document.getElementById("uploadBtn").addEventListener("click", async () => {
+      if (!blob) {
+        setStatus("No recording found.");
+        return;
+      }
+
+      const site_id = document.getElementById("site_id").value.trim();
+      const participant_id = document.getElementById("participant_id").value.trim();
+      const visit_id = document.getElementById("visit_id").value.trim();
+      const device_id = document.getElementById("device_id").value.trim();
+      const environment = document.getElementById("environment").value.trim();
+
+      if (!site_id || !participant_id || !visit_id) {
+        setStatus("Fill site_id, participant_id, visit_id.");
+        return;
+      }
+
+      const fd = new FormData();
+      fd.append("site_id", site_id);
+      fd.append("participant_id", participant_id);
+      fd.append("visit_id", visit_id);
+      fd.append("device_id", device_id);
+      fd.append("environment", environment);
+
+      const filename = `rec_${Date.now()}.webm`;
+      fd.append("file", blob, filename);
+
+      setStatus("Uploading...");
+
+      const res = await fetch("/upload-audio/", {
+        method: "POST",
+        headers: {
+          "X-CSRFToken": getCookie("csrftoken"),
+        },
+        body: fd,
+      });
+
+      if (!res.ok) {
+        const txt = await res.text();
+        setStatus("Upload failed.");
+        console.error(txt);
+        return;
+      }
+
+      const data = await res.json();
+      setStatus(`Uploaded. audio_id: ${data.audio_id} qc: ${data.qc_status}`);
+    });
+  </script>
+
+<script>
+  const DB_NAME = "kikohozi_audio_db";
+  const STORE = "queue";
+  const DB_VERSION = 1;
+
+  function openDB() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB_NAME, DB_VERSION);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(STORE)) {
+          db.createObjectStore(STORE, { keyPath: "id" });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function saveToQueue(item) {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, "readwrite");
+      tx.objectStore(STORE).put(item);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  async function getAllQueued() {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, "readonly");
+      const req = tx.objectStore(STORE).getAll();
+      req.onsuccess = () => resolve(req.result || []);
+      req.onerror = () => reject(req.error);
+    });
+  }
+async function refreshQueueCount() {
+  const items = await getAllQueued();
+  document.getElementById("queueCount").textContent = items.length;
+}
+
+  async function removeQueued(id) {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, "readwrite");
+      tx.objectStore(STORE).delete(id);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  async function uploadOne(item) {
+    const fd = new FormData();
+    fd.append("file", item.blob, item.filename);
+    fd.append("site_id", item.site_id);
+    fd.append("participant_id", item.participant_id);
+    fd.append("visit_id", item.visit_id);
+    fd.append("device_id", item.device_id || "");
+    fd.append("environment", item.environment || "");
+    fd.append("audio_id", item.audio_id || "");
+
+    const res = await fetch("/upload-audio/", {
+      method: "POST",
+      headers: { "X-CSRFToken": getCookie("csrftoken") },
+      body: fd
+    });
+
+    if (!res.ok) throw new Error("upload failed");
+    return await res.json();
+  }
+
+  async function tryUploadQueue() {
+    if (!navigator.onLine) return;
+
+    const items = await getAllQueued();
+    for (const item of items) {
+      try {
+        await uploadOne(item);
+        await removeQueued(item.id);
+      } catch (e) {
+        break;
+      }
+    }
+  }
+
+  window.addEventListener("online", () => {
+    tryUploadQueue();
+  });
+
+  // CALL THIS after you create the final audio Blob in your recorder code
+  // Example: after stop, when you have `finalBlob`:
+  window.queueRecordingForLater = async function(finalBlob) {
+    const site_id = document.getElementById("site_id").value;
+    const participant_id = document.getElementById("participant_id").value;
+    const visit_id = document.getElementById("visit_id").value;
+    const device_id = document.getElementById("device_id").value;
+    const environment = document.getElementById("environment").value;
+
+    const id = crypto.randomUUID();
+    const filename = `${id}.webm`;
+
+    await saveToQueue({
+      id,
+      filename,
+      blob: finalBlob,
+      site_id,
+      participant_id,
+      visit_id,
+      device_id,
+      environment
+    });
+    await refreshQueueCount();
+    await tryUploadQueue();
+  };
+
+  // optional: try upload on page load
+  (async () => {
+  await refreshQueueCount();
+  await tryUploadQueue();
+  await refreshQueueCount();
+})();
+
+</script>
+
+
+</body>
+</html>
+{% endblock %}

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Record{% endblock %}
+{% block content %}
+
+<h2>Upload Audio</h2>
+
+<form method="post" enctype="multipart/form-data" action="/upload-audio/">
+  {% csrf_token %}
+
+  <label>Site ID</label><br>
+  <input name="site_id"><br><br>
+
+  <label>Participant ID</label><br>
+  <input name="participant_id"><br><br>
+
+  <label>Visit ID</label><br>
+  <input name="visit_id"><br><br>
+
+  <label>Audio file</label><br>
+  <input type="file" name="file"><br><br>
+
+  <button type="submit">Upload</button>
+</form>
+{% endblock %}

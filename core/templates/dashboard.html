@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard{% endblock %}
+
+{% block extra_head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{% endblock %}
+
+{% block content %}
+  <h1>Dashboard</h1>
+
+  <div class="actions">
+    <a class="btn primary" href="/record/">Record</a>
+    <a class="btn" href="/upload/">Upload</a>
+  </div>
+
+  <div class="card">
+    <label for="collector">Filter by user</label>
+    <select id="collector">
+      <option value="">All users</option>
+      {% for u in collectors %}
+        <option value="{{ u.id }}">{{ u.username }}</option>
+      {% endfor %}
+    </select>
+
+    <h2 style="margin-top: 18px;">Recordings per Site</h2>
+
+    <div style="max-width: 1100px;">
+      <canvas id="chart"></canvas>
+    </div>
+  </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  let chartInstance = null;
+
+  async function loadChart() {
+    const collectorId = document.getElementById("collector").value;
+    const url = collectorId
+      ? `/dashboard-data/?collector_id=${collectorId}`
+      : `/dashboard-data/`;
+
+    const res = await fetch(url);
+    const data = await res.json();
+
+    const labels = data.map(x => x.site__site_name);
+    const values = data.map(x => x.total);
+
+    const ctx = document.getElementById("chart").getContext("2d");
+
+    if (chartInstance) chartInstance.destroy();
+
+    chartInstance = new Chart(ctx, {
+      type: "bar",
+      data: {
+        labels: labels,
+        datasets: [{ label: "Recordings", data: values }]
+      }
+    });
+  }
+
+  document.getElementById("collector").addEventListener("change", loadChart);
+  loadChart();
+</script>
+{% endblock %}

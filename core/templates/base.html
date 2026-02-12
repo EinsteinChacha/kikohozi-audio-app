@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>{% block title %}Kikohozi App{% endblock %}</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      background: #f4f6f9;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 18px;
+      border-bottom: 1px solid #ddd;
+      background: white;
+    }
+
+    .brand { font-weight: 700; color: #2c3e50; }
+
+    .menu-wrap { position: relative; }
+
+    .menu-btn {
+      border: 1px solid #bbb;
+      background: white;
+      border-radius: 8px;
+      padding: 6px 10px;
+      cursor: pointer;
+      font-size: 18px;
+      line-height: 18px;
+    }
+
+    .dropdown {
+      display: none;
+      position: absolute;
+      left: 0;
+      top: 42px;
+      min-width: 180px;
+      border: 1px solid #ddd;
+      background: white;
+      border-radius: 10px;
+      padding: 10px;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.08);
+      z-index: 999;
+    }
+
+    .dropdown a {
+      display: block;
+      padding: 8px;
+      text-decoration: none;
+      color: #111;
+      border-radius: 8px;
+    }
+
+    .dropdown a:hover { background: #f5f5f5; }
+
+    .container {
+      padding: 18px;
+      max-width: 1100px;
+      margin: 30px auto;
+    }
+
+    .card {
+      border: 1px solid #ddd;
+      border-radius: 12px;
+      padding: 18px;
+      background: white;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    }
+
+    .btn {
+      display: inline-block;
+      padding: 10px 14px;
+      border: 1px solid #111;
+      border-radius: 10px;
+      text-decoration: none;
+      color: #111;
+      margin-right: 10px;
+      background: white;
+      cursor: pointer;
+    }
+
+    .btn.primary {
+      background: #2c7be5;
+      color: white;
+      border: none;
+    }
+
+    .btn.primary:hover { background: #1a5fc4; }
+
+    input, select {
+      padding: 7px;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+    }
+
+    table { border-collapse: collapse; width: 100%; }
+    th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+    th { background: #f5f5f5; }
+
+    h1 { margin-top: 0; color: #2c3e50; }
+    h2 { color: #2c3e50; }
+
+    .actions { margin: 12px 0 18px 0; }
+  </style>
+  {% block extra_head %}{% endblock %}
+</head>
+
+<body>
+  <div class="topbar">
+    <div class="menu-wrap">
+      <button class="menu-btn" id="menuBtn">⋮</button>
+      <div class="dropdown" id="menuDrop">
+        <a href="/dashboard/">Dashboard</a>
+        <a href="/record/">Record</a>
+        <a href="/upload/">Upload</a>
+        <a href="/recordings/">Recordings</a>
+        <a href="/qc/">QC</a>
+        <a href="/accounts/profile/">Profile</a>
+
+        <form method="post" action="/accounts/logout/" style="margin-top: 8px;">
+          {% csrf_token %}
+          <button type="submit" class="btn" style="width:100%;">Logout</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="brand">Kikohozi Audio App</div>
+    <div style="min-width: 24px;"></div>
+  </div>
+
+  <div class="container">
+    {% block content %}{% endblock %}
+  </div>
+
+  <script>
+    const btn = document.getElementById("menuBtn");
+    const drop = document.getElementById("menuDrop");
+
+    btn.addEventListener("click", () => {
+      drop.style.display = (drop.style.display === "block") ? "none" : "block";
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!drop.contains(e.target) && e.target !== btn) {
+        drop.style.display = "none";
+      }
+    });
+  </script>
+
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+<head>
+    {% load static %}
+<link rel="stylesheet" href="{% static 'app.css' %}">
+
+  <title>Register</title>
+</head>
+<body>
+  <h1>Create Account</h1>
+
+  <form method="post">
+    {% csrf_token %}
+    <p>
+      Username<br>
+      <input name="username">
+    </p>
+
+    <p>
+      Password<br>
+      <input name="password" type="password">
+    </p>
+
+    <button type="submit">Register</button>
+  </form>
+
+  <p><a href="/accounts/login/">Login</a></p>
+</body>
+</html>
